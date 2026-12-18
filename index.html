@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desková hra Activity</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Plynulý přechod pro kruhový odpočet */
+        .timer-circle-progress {
+            transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
+        }
+        /* Animace pro modály a karty */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Pulzování aktivního panáčka na desce */
+        @keyframes pawnPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(0,0,0,0.25); }
+            50% { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0), 0 6px 14px rgba(0,0,0,0.3); }
+        }
+        .pawn-active {
+            animation: pawnPulse 1.4s ease-in-out infinite;
+            cursor: pointer;
+            z-index: 20;
+        }
+        .pawn-token {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        /* Jemný vzor pozadí */
+        .bg-grid-pattern {
+            background-image: radial-gradient(rgba(99, 102, 241, 0.08) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col bg-grid-pattern">
+
+    <!-- ============================================================ -->
+    <!-- HLAVIČKA                                                     -->
+    <!-- ============================================================ -->
+    <header class="w-full bg-white/85 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xl shadow-md">
+                    🎲
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">Activity Deskovka</h1>
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500">Mluvení • Pantomima • Kreslení</p>
+                </div>
+            </div>
+
+            <div id="header-actions" class="hidden items-center gap-2">
+                <button onclick="openSetupScreen()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5">
+                    <span>⚙️</span>
+                    <span class="hidden sm:inline">Nová hra / Týmy</span>
+                    <span class="sm:hidden">Nastavení</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- 1. ÚVODNÍ OBRAZOVKA (NASTAVENÍ 2–4 TÝMŮ)                     -->
+    <!-- ============================================================ -->
+    <main id="setup-screen" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8 animate-pop-in">
+            <div class="text-center mb-6 sm:mb-8">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-3 border border-indigo-100">
+                    🎉 Párty hra pro přátele i rodinu
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900">Nastavení nové hry</h2>
+                <p class="text-sm text-slate-500 mt-1.5">Vyber počet týmů a pojmenuj si své panáčky. Cesta má 30 políček od Startu do Cíle.</p>
+            </div>
+
+            <!-- Výběr počtu týmů -->
+            <div class="mb-6">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 text-center">Počet týmů</label>
+                <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    <button type="button" id="setup-count-2" onclick="setSetupTeamCount(2)" class="py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-all cursor-pointer">
+                        2 týmy
+                    </button>
+                    <button type="button" id="setup-count-3" onclick="setSetupTeamCount(3)" class="py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-all cursor-pointer">
+                        3 týmy
+                    </button>
+                    <button type="button" id="setup-count-4" onclick="setSetupTeamCount(4)" class="py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition-all cursor-pointer">
+                        4 týmy
+                    </button>
+                </div>
+            </div>
+
+            <!-- Úprava názvů týmů -->
+            <div id="setup-teams-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-7">
+                <!-- Dynamicky vykresleno JS -->
+            </div>
+
+            <button type="button" onclick="startGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base sm:text-lg shadow-lg shadow-indigo-500/25 transition-all active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2">
+                <span>🚀</span>
+                <span>Začít hru</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- 2. HERNÍ OBRAZOVKA (DESKA + POSTRANNÍ PANEL)                 -->
+    <!-- ============================================================ -->
+    <main id="game-screen" class="hidden flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+
+            <!-- LEVÁ / HLAVNÍ ČÁST: HRACÍ DESKA -->
+            <section class="lg:col-span-8 flex flex-col gap-4">
+                <!-- Horní lišta s aktuálním tahem a zálohovým tlačítkem "Hrát tah" -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div id="turn-banner-dot" class="w-10 h-10 rounded-full flex items-center justify-center text-white font-black shadow-md shrink-0 text-sm">
+                            T1
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Právě na tahu</div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span id="turn-banner-name" class="text-base sm:text-lg font-black text-slate-900">Tým 1</span>
+                                <span id="turn-banner-cat" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                                    🗣️ Mluvení
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="openTurnDifficultyModal()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-md shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+                        <span>▶️</span>
+                        <span>Hrát tah</span>
+                    </button>
+                </div>
+
+                <!-- Legenda disciplín -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-600">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">🗣️ Mluvení</span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200">🎭 Pantomima</span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-100 text-pink-800 border border-pink-200">🎨 Kreslení</span>
+                    </div>
+                    <span class="text-slate-400">Klikni na pulzujícího panáčka</span>
+                </div>
+
+                <!-- Samotná hadovitá hrací deska (START 0 → CÍL 30) -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-md p-3 sm:p-5">
+                    <div id="board-grid" class="flex flex-col gap-2.5 sm:gap-3">
+                        <!-- Řádky hadovité desky vygeneruje JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- PRAVÝ POSTRANNÍ PANEL: ODPOČET + PŘEHLED TÝMŮ -->
+            <aside class="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20">
+
+                <!-- Volitelný 30s odpočet -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-md p-5 flex flex-col items-center gap-4">
+                    <div class="w-full flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Volitelný odpočet</h3>
+                            <p class="text-[11px] text-slate-400">30 sekund pro vysvětlení</p>
+                        </div>
+                        <button id="sound-toggle" onclick="toggleSound()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer" title="Zapnout/vypnout zvuk">
+                            <span id="sound-icon" class="text-base leading-none">🔔</span>
+                        </button>
+                    </div>
+
+                    <div class="relative w-36 h-36 flex items-center justify-center">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="52" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                            <circle id="timer-progress" class="timer-circle-progress" cx="60" cy="60" r="52" fill="none" stroke="#6366f1" stroke-width="10" stroke-linecap="round"
+                                stroke-dasharray="326.73" stroke-dashoffset="0" />
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="timer-display" class="text-4xl font-black tabular-nums text-slate-900">30</span>
+                            <span id="timer-status" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">Připraveno</span>
+                        </div>
+                    </div>
+
+                    <div class="w-full grid grid-cols-2 gap-2">
+                        <button id="timer-start-btn" onclick="toggleTimer()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5">
+                            <span>▶️</span>
+                            <span id="timer-start-label">Start</span>
+                        </button>
+                        <button onclick="resetTimer()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-200 transition-colors cursor-pointer">
+                            ↺ Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Přehled pozic všech týmů -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-md p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Pořadí a pozice</h3>
+                        <span class="text-[11px] font-semibold text-slate-400">Cíl: políčko 30</span>
+                    </div>
+                    <div id="scoreboard-list" class="flex flex-col gap-2.5">
+                        <!-- Dynamicky vykresleno JS -->
+                    </div>
+                </div>
+
+                <!-- Rychlá pravidla červeného slova -->
+                <div class="bg-red-50 border border-red-200/80 rounded-2xl p-4 text-xs text-red-900/90 leading-relaxed">
+                    <div class="font-extrabold text-red-700 mb-1 flex items-center gap-1.5">
+                        <span>🚨</span> Červené slovo (šance 1/6)
+                    </div>
+                    Pokud vytáhneš červené slovo, <strong>hádají všechny týmy najednou</strong>. Po ukončení slova vybereš, který tým si přičte body!
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- MODÁLNÍ OKNO PRO PRŮBĚH TAHU (KROKY A, B, C, D)               -->
+    <!-- ============================================================ -->
+    <div id="turn-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl p-5 sm:p-7 animate-pop-in my-auto">
+
+            <!-- Hlavička modálu -->
+            <div class="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div id="modal-team-badge" class="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-sm shadow shrink-0">
+                        T1
+                    </div>
+                    <div>
+                        <h3 id="modal-team-name" class="text-lg font-black text-slate-900 leading-tight">Tým 1</h3>
+                        <p id="modal-category-info" class="text-xs font-bold text-slate-500">🗣️ Mluvení • Políčko 0</p>
+                    </div>
+                </div>
+                <button id="modal-close-btn" onclick="closeTurnModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer" title="Zavřít">
+                    ✕
+                </button>
+            </div>
+
+            <!-- KROK A: Výběr obtížnosti (2, 3 nebo 4 body) -->
+            <div id="step-difficulty" class="flex flex-col gap-4">
+                <div class="text-center">
+                    <h4 class="text-xl font-black text-slate-900">Za kolik bodů chceš hrát?</h4>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Čím více bodů, tím těžší slovo. Při neuhodnutí se tým posune o 1 políčko.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1">
+                    <button onclick="selectDifficulty(2)" class="group p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 hover:border-emerald-400 transition-all cursor-pointer active:scale-95 flex flex-col items-center gap-1">
+                        <span class="text-3xl font-black text-emerald-600">2</span>
+                        <span class="text-sm font-extrabold text-emerald-900">body • Lehké</span>
+                        <span class="text-[11px] text-emerald-700/80">Posun o 2 políčka</span>
+                    </button>
+
+                    <button onclick="selectDifficulty(3)" class="group p-4 rounded-2xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer active:scale-95 flex flex-col items-center gap-1">
+                        <span class="text-3xl font-black text-amber-600">3</span>
+                        <span class="text-sm font-extrabold text-amber-900">body • Střední</span>
+                        <span class="text-[11px] text-amber-700/80">Posun o 3 políčka</span>
+                    </button>
+
+                    <button onclick="selectDifficulty(4)" class="group p-4 rounded-2xl border-2 border-purple-200 bg-purple-50 hover:bg-purple-100 hover:border-purple-400 transition-all cursor-pointer active:scale-95 flex flex-col items-center gap-1">
+                        <span class="text-3xl font-black text-purple-600">4</span>
+                        <span class="text-sm font-extrabold text-purple-900">body • Těžké</span>
+                        <span class="text-[11px] text-purple-700/80">Posun o 4 políčka</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KROK B: Zakrytá karta "Otevřít" -->
+            <div id="step-hidden" class="hidden flex-col gap-4">
+                <div class="text-center text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 py-1.5 px-3 rounded-full self-center border border-indigo-100" id="hidden-meta-badge">
+                    Obtížnost: 2 body
+                </div>
+                <button onclick="revealWords()" class="w-full py-14 px-6 rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-xl shadow-indigo-500/25 flex flex-col items-center justify-center gap-3 transition-all active:scale-[0.98] cursor-pointer">
+                    <span class="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center text-3xl">👁️</span>
+                    <span class="text-3xl font-black tracking-wide uppercase">Otevřít</span>
+                    <span class="text-xs sm:text-sm text-indigo-100 max-w-xs text-center">
+                        Ať se dívá jen hráč, který bude vysvětlovat!
+                    </span>
+                </button>
+                <button onclick="backToDifficulty()" class="text-xs font-bold text-slate-400 hover:text-slate-600 self-center py-1 cursor-pointer">
+                    ← Změnit počet bodů
+                </button>
+            </div>
+
+            <!-- KROK C: Odhalená 2 slova -->
+            <div id="step-revealed" class="hidden flex-col gap-4 animate-pop-in">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="revealed-meta-badge" class="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">
+                        Obtížnost: 2 body
+                    </span>
+                    <span id="revealed-red-warning" class="hidden text-xs font-black uppercase tracking-wider text-white bg-red-600 px-3 py-1 rounded-full shadow-sm animate-pulse">
+                        🚨 Hádají všichni!
+                    </span>
+                </div>
+
+                <!-- 2 možnosti slov -->
+                <div id="modal-words-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Dynamicky generováno JS -->
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button onclick="hideWords()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+                        🙈 Skrýt
+                    </button>
+                    <button onclick="generateWordPair(true)" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+                        🔄 Jiný pár slov
+                    </button>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100">
+                    <button onclick="goToEvaluation()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-base shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2">
+                        <span>🏁</span>
+                        <span>Ukončit slovo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KROK D: Vyhodnocení -->
+            <div id="step-evaluate" class="hidden flex-col gap-4 animate-pop-in">
+                <div class="text-center">
+                    <h4 id="eval-title" class="text-xl font-black text-slate-900">Jak to dopadlo?</h4>
+                    <p id="eval-subtitle" class="text-sm text-slate-500 mt-1">Vyber výsledek kola pro posun panáčka.</p>
+                </div>
+
+                <!-- Normální slovo -->
+                <div id="eval-normal" class="hidden grid grid-cols-1 gap-3 mt-1">
+                    <button onclick="resolveNormalTurn(true)" class="w-full py-4 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2">
+                        <span>✅</span>
+                        <span id="eval-success-label">Uhodli! (+2 políčka)</span>
+                    </button>
+                    <button onclick="resolveNormalTurn(false)" class="w-full py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm sm:text-base border border-slate-200 transition-colors cursor-pointer">
+                        ❌ Neuhodli (+1 políčko)
+                    </button>
+                </div>
+
+                <!-- Červené slovo (výběr vítězného týmu) -->
+                <div id="eval-red" class="hidden flex-col gap-3 mt-1">
+                    <div id="eval-red-teams" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <!-- Tlačítka pro všechny nedokončené týmy -->
+                    </div>
+                    <button onclick="resolveRedTurn(-1)" class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-200 transition-colors cursor-pointer mt-1">
+                        Nikdo neuhodl (+1 políčko aktivnímu týmu)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- KROK E: OSLAVNÁ OBRAZOVKA KONEČNÉHO POŘADÍ (VŠICHNI V CÍLI)  -->
+    <!-- ============================================================ -->
+    <div id="winner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-7 text-center animate-pop-in">
+            <div class="text-6xl mb-3">🏆</div>
+            <div class="text-xs font-black uppercase tracking-widest text-amber-600 mb-1">Konec hry! Všechny týmy jsou v cíli</div>
+            <h2 id="winner-name" class="text-2xl sm:text-3xl font-black text-slate-900 mb-4">Konečné pořadí</h2>
+            <div id="final-podium-list" class="flex flex-col gap-2.5 mb-6 text-left">
+                <!-- Stupně vítězů vygeneruje JS -->
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button onclick="restartSameTeams()" class="flex-1 py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow-lg shadow-indigo-500/25 cursor-pointer">
+                    🔄 Nová hra
+                </button>
+                <button onclick="openSetupScreen()" class="flex-1 py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+                    ⚙️ Změnit týmy
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. KONFIGURACE TÝMŮ A DISCIPLÍN
+        // ============================================================
+        const BOARD_LENGTH = 30; // Políčka 0 (START) až 30 (CÍL)
+        const TEAM_PRESETS = [
+            { id: 0, defaultName: "Červený tým", short: "T1", bg: "bg-red-600", ring: "ring-red-300", badge: "bg-red-100 text-red-800 border-red-200", hex: "#dc2626" },
+            { id: 1, defaultName: "Modrý tým", short: "T2", bg: "bg-blue-600", ring: "ring-blue-300", badge: "bg-blue-100 text-blue-800 border-blue-200", hex: "#2563eb" },
+            { id: 2, defaultName: "Zelený tým", short: "T3", bg: "bg-emerald-600", ring: "ring-emerald-300", badge: "bg-emerald-100 text-emerald-800 border-emerald-200", hex: "#059669" },
+            { id: 3, defaultName: "Žlutý tým", short: "T4", bg: "bg-amber-500", ring: "ring-amber-300", badge: "bg-amber-100 text-amber-800 border-amber-200", hex: "#f59e0b" }
+        ];
+
+        const CATEGORY_META = {
+            mluveni: { label: "Mluvení", icon: "🗣️", tileClass: "bg-amber-50 border-amber-300 text-amber-900", badgeClass: "bg-amber-100 text-amber-800 border-amber-200" },
+            pantomima: { label: "Pantomima", icon: "🎭", tileClass: "bg-sky-50 border-sky-300 text-sky-900", badgeClass: "bg-sky-100 text-sky-800 border-sky-200" },
+            kresleni: { label: "Kreslení", icon: "🎨", tileClass: "bg-pink-50 border-pink-300 text-pink-900", badgeClass: "bg-pink-100 text-pink-800 border-pink-200" }
+        };
+
+        // ============================================================
+        // 2. BOHATÁ ČESKÁ DATABÁZE SLOV DLE DISCIPLÍNY A OBTÍŽNOSTI (2/3/4)
+        // ============================================================
+        const WORD_BANK = {
+            mluveni: {
+                2: [
+                    "Palačinka", "Zubař", "Prázdniny", "Soused", "Vysavač", "Knihovna", "Cirkus",
+                    "Pohádka", "Dinosaurus", "Policie", "Výtah", "Ranní káva", "Zmrzlina", "Babička",
+                    "Škola", "Deštník", "Narozeniny", "Fotbal", "Letadlo", "Snídaně"
+                ],
+                3: [
+                    "Zácpa na dálnici", "Ponorka", "Náměsíčník", "Astronaut", "Meteorolog",
+                    "Výplata", "Noční můra", "Návod k použití", "Ztracené klíče", "Tajemství",
+                    "Reklama", "Věštkyně", "Zemětřesení", "První pomoc", "Horská dráha",
+                    "Svatební dar", "Přeřeknutí", "Detektiv", "Kocovina", "Zákaz vstupu"
+                ],
+                4: [
+                    "Demokracie", "Teorie relativity", "Láska na první pohled", "Stroj času",
+                    "Vlastenectví", "Kouzelnický trik", "Zimní olympiáda", "Inflace",
+                    "Představivost", "Nostalgie", "Ironie", "Kompromis", "Solidarita",
+                    "Telepatie", "Evoluce", "Byrokracie", "Improvizace", "Paradigma"
+                ]
+            },
+            pantomima: {
+                2: [
+                    "Čištění zubů", "Žehlení prádla", "Chytání ryb", "Lyžování", "Kýchání",
+                    "Krájení cibule", "Opalování na pláži", "Spaní na židli", "Fotografování",
+                    "Stříhání vlasů", "Plavání znak", "Balet", "Hra na bicí", "Krmení holubů",
+                    "Škrábání na zádech", "Zkoušení bot", "Vytírání podlahy", "Hra na housle"
+                ],
+                3: [
+                    "Dojení krávy", "Výměna žárovky", "Nafukování balónku", "Sázení stromu",
+                    "Chůze po provaze", "Sledování hororu", "Řízení traktoru", "Vzpírání činek",
+                    "Koupání psa", "Hledání brýlí", "Lezení po skále", "Otevírání šampaňského",
+                    "Jízda na skateboardu", "Vázání kravaty", "Stavění stanu", "Chůze proti větru"
+                ],
+                4: [
+                    "Uklouznutí na banánu", "Krádež v muzeu", "Dirigování orchestru", "Skok s padákem",
+                    "Rozbalování dárku", "Šermování", "Návštěva zubaře", "Přečtení vtipné zprávy",
+                    "Čekání na autobus", "Hra v bowling", "Malování zdi", "První rande",
+                    "Zkoušení si brýlí", "Vyhýbání se laserům", "Těžká porada", "Kouzelník v práci"
+                ]
+            },
+            kresleni: {
+                2: [
+                    "Sněhulák", "Kaktus", "Žirafa", "Hrad", "Ananas", "Semafor", "Deštník",
+                    "Motýl", "Klavír", "Tučňák", "Lampa", "Koruna", "Včela", "Most",
+                    "Sýr", "Sova", "Knoflík", "Komín"
+                ],
+                3: [
+                    "Maják", "Klokan", "Vrtulník", "Kometa", "Ponorka", "Chobotnice",
+                    "Trampolína", "Větrný mlýn", "Krokodýl", "Teleskop", "Sopka",
+                    "Horské kolo", "Pavučina", "Bumerang", "Ježek", "Sendvič", "Luk a šíp", "Padák"
+                ],
+                4: [
+                    "Houpací síť", "Plachetnice", "Sluchátka", "Mikrovlnka", "Kempování",
+                    "Lískový ořech", "Pyramida", "Stroj času", "Krb", "Horská dráha",
+                    "Eiffelova věž", "Džungle", "Pirátský poklad", "Vodopád", "Skleník", "Kolotoč"
+                ]
+            }
+        };
+
+        // ============================================================
+        // 3. STAV HRY
+        // ============================================================
+        let setupTeamCount = 3;
+        let teams = []; // { id, name, position, finishRank, color... }
+        let finishOrder = []; // pole id týmů v pořadí dokončení
+        let boardCategories = []; // index 0..30
+        let currentTeamIdx = 0;
+        let currentDifficulty = 2;
+        let currentPair = []; // [{ text, isRed }, { text, isRed }]
+        let hasRedCard = false;
+
+        const usedWords = {
+            mluveni: { 2: new Set(), 3: new Set(), 4: new Set() },
+            pantomima: { 2: new Set(), 3: new Set(), 4: new Set() },
+            kresleni: { 2: new Set(), 3: new Set(), 4: new Set() }
+        };
+
+        // Časovač
+        const TIMER_DURATION = 30;
+        let timeLeft = TIMER_DURATION;
+        let timerInterval = null;
+        let isTimerRunning = false;
+        let soundEnabled = true;
+        const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 52;
+
+        // ============================================================
+        // 4. ÚVODNÍ NASTAVENÍ (2, 3, 4 TÝMY)
+        // ============================================================
+        function setSetupTeamCount(count) {
+            setupTeamCount = count;
+            [2, 3, 4].forEach(n => {
+                const btn = document.getElementById(`setup-count-${n}`);
+                if (n === count) {
+                    btn.className = "py-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-extrabold text-sm sm:text-base shadow-sm cursor-pointer";
+                } else {
+                    btn.className = "py-3 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold text-sm sm:text-base cursor-pointer";
+                }
+            });
+            renderSetupInputs();
+        }
+
+        function renderSetupInputs() {
+            const list = document.getElementById('setup-teams-list');
+            let html = "";
+            for (let i = 0; i < setupTeamCount; i++) {
+                const p = TEAM_PRESETS[i];
+                const existing = document.getElementById(`team-name-input-${i}`);
+                const val = existing ? existing.value : p.defaultName;
+                html += `
+                    <div class="flex items-center gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/70">
+                        <div class="w-10 h-10 rounded-full ${p.bg} text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm">
+                            ${p.short}
+                        </div>
+                        <input id="team-name-input-${i}" type="text" value="${val}" maxlength="18"
+                            class="w-full bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 outline-none"
+                            placeholder="${p.defaultName}" />
+                    </div>
+                `;
+            }
+            list.innerHTML = html;
+        }
+
+        function openSetupScreen() {
+            document.getElementById('winner-modal').classList.add('hidden');
+            document.getElementById('winner-modal').classList.remove('flex');
+            document.getElementById('turn-modal').classList.add('hidden');
+            document.getElementById('turn-modal').classList.remove('flex');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('header-actions').classList.add('hidden');
+            document.getElementById('header-actions').classList.remove('flex');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            resetTimer();
+        }
+
+        function startGame() {
+            teams = [];
+            for (let i = 0; i < setupTeamCount; i++) {
+                const input = document.getElementById(`team-name-input-${i}`);
+                const name = (input && input.value.trim()) ? input.value.trim() : TEAM_PRESETS[i].defaultName;
+                teams.push({
+                    ...TEAM_PRESETS[i],
+                    name,
+                    position: 0,
+                    finishRank: null
+                });
+            }
+            initNewBoardAndState();
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('header-actions').classList.remove('hidden');
+            document.getElementById('header-actions').classList.add('flex');
+        }
+
+        function restartSameTeams() {
+            teams.forEach(t => {
+                t.position = 0;
+                t.finishRank = null;
+            });
+            document.getElementById('winner-modal').classList.add('hidden');
+            document.getElementById('winner-modal').classList.remove('flex');
+            initNewBoardAndState();
+        }
+
+        // ============================================================
+        // 5. GENEROVÁNÍ HADOVITÉ DESKY (ROVNOMĚRNÉ A NÁHODNÉ)
+        // ============================================================
+        function generateBalancedBoard() {
+            // Políčka 1..29 = 29 políček. Rozdělíme rovnoměrně mezi 3 disciplíny (10, 10, 9)
+            const pool = [];
+            const cats = ['mluveni', 'pantomima', 'kresleni'];
+            for (let i = 0; i < 9; i++) {
+                pool.push('mluveni', 'pantomima', 'kresleni');
+            }
+            // Zbývající 2 políčka pro 1..29 náhodně doplníme bez duplicit
+            const shuffledExtras = [...cats].sort(() => Math.random() - 0.5);
+            pool.push(shuffledExtras[0], shuffledExtras[1]);
+
+            // Fisher-Yates zamíchání
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            // Index 0 = start (při startu dáme defaultní kategorii mluveni), 1..29 = náhodná rovnoměrná, 30 = CÍL
+            boardCategories = ['mluveni', ...pool, 'cil'];
+        }
+
+        function initNewBoardAndState() {
+            currentTeamIdx = 0;
+            finishOrder = [];
+            generateBalancedBoard();
+            resetTimer();
+            renderAll();
+        }
+
+        function getActiveCategoryForPosition(pos) {
+            if (pos === 0) return 'mluveni';
+            if (pos >= BOARD_LENGTH) return 'mluveni';
+            return boardCategories[pos] || 'mluveni';
+        }
+
+        function renderAll() {
+            renderBoard();
+            renderScoreboard();
+            renderTurnBanner();
+        }
+
+        function renderTurnBanner() {
+            const team = teams[currentTeamIdx];
+            const catKey = getActiveCategoryForPosition(team.position);
+            const cat = CATEGORY_META[catKey];
+
+            const dot = document.getElementById('turn-banner-dot');
+            dot.className = `w-10 h-10 rounded-full flex items-center justify-center text-white font-black shadow-md shrink-0 text-sm ${team.bg}`;
+            dot.textContent = team.short;
+
+            document.getElementById('turn-banner-name').textContent = team.name;
+            const catEl = document.getElementById('turn-banner-cat');
+            catEl.className = `text-xs font-bold px-2.5 py-0.5 rounded-full border ${cat.badgeClass}`;
+            catEl.textContent = `${cat.icon} ${cat.label} • pole ${team.position}`;
+        }
+
+        function renderScoreboard() {
+            const list = document.getElementById('scoreboard-list');
+            list.innerHTML = teams.map((team, idx) => {
+                const isActive = idx === currentTeamIdx && team.finishRank === null;
+                const pct = Math.min(100, Math.round((team.position / BOARD_LENGTH) * 100));
+                const rankBadge = team.finishRank
+                    ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 shrink-0">${team.finishRank}. místo 🏆</span>`
+                    : `<span class="text-sm font-black tabular-nums text-slate-900 shrink-0">${team.position}<span class="text-xs font-semibold text-slate-400">/30</span></span>`;
+                return `
+                    <div class="p-3 rounded-2xl border transition-all ${isActive ? 'bg-indigo-50/70 border-indigo-300 shadow-sm' : team.finishRank ? 'bg-amber-50/50 border-amber-200' : 'bg-slate-50 border-slate-200/80'}">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-full ${team.bg} text-white text-[11px] font-black flex items-center justify-center shrink-0">${team.short}</span>
+                                <span class="font-bold text-sm text-slate-800 truncate">${team.name}</span>
+                            </div>
+                            ${rankBadge}
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full ${team.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board-grid');
+            // 31 políček (0..30) rozdělíme do řádků po 6 (poslední řádek má 1..7, uděláme 5 řádků: 6,6,6,6,7 -> přehlednější 6 sloupců, poslední má 1 navíc, nebo 5 sloupců po 6 + Cíl v 6. řádku).
+            // Použijeme úhledných 6 sloupců s hadovitým střídáním směru (liché řádky zprava doleva).
+            const cols = 6;
+            const rows = [];
+            for (let start = 0; start <= BOARD_LENGTH; start += cols) {
+                const row = [];
+                for (let i = start; i < Math.min(start + cols, BOARD_LENGTH + 1); i++) {
+                    row.push(i);
+                }
+                rows.push(row);
+            }
+
+            let html = "";
+            rows.forEach((rowIndices, rowIdx) => {
+                // Hadovité pořadí: sudé řádky zleva doprava, liché zprava doleva
+                const displayRow = rowIdx % 2 === 1 ? [...rowIndices].reverse() : rowIndices;
+                const gridColsClass = displayRow.length === 1 ? 'grid-cols-1' : 'grid-cols-3 sm:grid-cols-6';
+
+                html += `<div class="grid ${gridColsClass} gap-2 sm:gap-2.5">`;
+                displayRow.forEach(idx => {
+                    const teamsHere = teams.filter(t => t.position === idx);
+
+                    let tileStyle = "bg-slate-50 border-slate-300 text-slate-700";
+                    let icon = "🏁";
+                    let label = "";
+
+                    if (idx === 0) {
+                        tileStyle = "bg-slate-800 border-slate-900 text-white";
+                        icon = "🚀";
+                        label = "START";
+                    } else if (idx === BOARD_LENGTH) {
+                        tileStyle = "bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-400 border-amber-500 text-slate-900 shadow-md";
+                        icon = "🏆";
+                        label = "CÍL";
+                    } else {
+                        const catKey = boardCategories[idx];
+                        const cat = CATEGORY_META[catKey];
+                        tileStyle = cat.tileClass;
+                        icon = cat.icon;
+                    }
+
+                    const pawnsHtml = teamsHere.map(t => {
+                        const isActive = t.id === teams[currentTeamIdx].id && t.finishRank === null;
+                        return `
+                            <button type="button"
+                                onclick="${isActive ? 'openTurnDifficultyModal()' : ''}"
+                                title="${t.name}${isActive ? ' – Klikni pro zahájení tahu!' : (t.finishRank ? ` (${t.finishRank}. místo)` : '')}"
+                                class="pawn-token w-7 h-7 sm:w-8 sm:h-8 rounded-full ${t.bg} text-white text-[10px] sm:text-xs font-black flex items-center justify-center border-2 border-white shadow-md ${isActive ? 'pawn-active' : 'cursor-default'}">
+                                ${t.finishRank ? `${t.finishRank}.` : t.short}
+                            </button>
+                        `;
+                    }).join('');
+
+                    html += `
+                        <div class="relative min-h-[78px] sm:min-h-[88px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col justify-between transition-all ${tileStyle}">
+                            <div class="flex items-center justify-between w-full">
+                                <span class="text-[11px] font-black opacity-80">${idx}</span>
+                                <span class="text-sm sm:text-base leading-none">${icon}</span>
+                            </div>
+                            ${label ? `<div class="text-[9px] sm:text-[10px] font-black tracking-wider text-center uppercase opacity-90">${label}</div>` : ''}
+                            <div class="flex flex-wrap items-center justify-center gap-1 mt-1 min-h-[28px]">
+                                ${pawnsHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            });
+
+            boardEl.innerHTML = html;
+        }
+
+        // ============================================================
+        // 6. HERNÍ SMYČKA (KROKY A, B, C, D, E)
+        // ============================================================
+        function showModalStep(stepId) {
+            ['step-difficulty', 'step-hidden', 'step-revealed', 'step-evaluate'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+            const target = document.getElementById(stepId);
+            target.classList.remove('hidden');
+            target.classList.add('flex');
+        }
+
+        function openTurnDifficultyModal() {
+            const team = teams[currentTeamIdx];
+            const catKey = getActiveCategoryForPosition(team.position);
+            const cat = CATEGORY_META[catKey];
+
+            const badge = document.getElementById('modal-team-badge');
+            badge.className = `w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-sm shadow shrink-0 ${team.bg}`;
+            badge.textContent = team.short;
+
+            document.getElementById('modal-team-name').textContent = team.name;
+            document.getElementById('modal-category-info').textContent = `${cat.icon} ${cat.label} • Políčko ${team.position}`;
+
+            showModalStep('step-difficulty');
+            const modal = document.getElementById('turn-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTurnModal() {
+            const modal = document.getElementById('turn-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function backToDifficulty() {
+            showModalStep('step-difficulty');
+        }
+
+        function selectDifficulty(points) {
+            currentDifficulty = points;
+            const ptsText = points === 2 ? '2 body (Lehké)' : points === 3 ? '3 body (Střední)' : '4 body (Těžké)';
+            document.getElementById('hidden-meta-badge').textContent = `Obtížnost: ${ptsText}`;
+            document.getElementById('revealed-meta-badge').textContent = `Obtížnost: ${ptsText}`;
+
+            generateWordPair(false);
+            showModalStep('step-hidden');
+        }
+
+        function pickWord(catKey, diff) {
+            const pool = WORD_BANK[catKey][diff];
+            const used = usedWords[catKey][diff];
+            if (used.size >= pool.length - 1) used.clear();
+            const avail = pool.filter(w => !used.has(w));
+            const word = avail[Math.floor(Math.random() * avail.length)];
+            used.add(word);
+            return word;
+        }
+
+        function generateWordPair(showImmediately = true) {
+            const team = teams[currentTeamIdx];
+            const catKey = getActiveCategoryForPosition(team.position);
+
+            const w1 = pickWord(catKey, currentDifficulty);
+            let w2 = pickWord(catKey, currentDifficulty);
+            while (w2 === w1) w2 = pickWord(catKey, currentDifficulty);
+
+            // Přesně šance 1/6, že slovo bude červené
+            currentPair = [
+                { text: w1, isRed: Math.random() < (1 / 6) },
+                { text: w2, isRed: Math.random() < (1 / 6) }
+            ];
+            hasRedCard = currentPair.some(item => item.isRed);
+
+            renderModalWords(catKey);
+            if (showImmediately) {
+                showModalStep('step-revealed');
+            }
+        }
+
+        function renderModalWords(catKey) {
+            const cat = CATEGORY_META[catKey];
+            const warning = document.getElementById('revealed-red-warning');
+            if (hasRedCard) {
+                warning.classList.remove('hidden');
+            } else {
+                warning.classList.add('hidden');
+            }
+
+            const grid = document.getElementById('modal-words-grid');
+            grid.innerHTML = currentPair.map((item, i) => {
+                if (item.isRed) {
+                    return `
+                        <div class="rounded-2xl border-2 border-red-500 bg-red-50 p-5 flex flex-col items-center justify-center text-center gap-2.5 shadow-sm">
+                            <span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">🚨 Hádají všichni!</span>
+                            <div class="text-xl sm:text-2xl font-black text-red-900 leading-tight">${item.text}</div>
+                            <span class="text-[11px] font-semibold text-red-600">Možnost ${i + 1} • Červené slovo</span>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="rounded-2xl border-2 border-slate-200 bg-slate-50 p-5 flex flex-col items-center justify-center text-center gap-2.5">
+                        <span class="px-2.5 py-0.5 rounded-full border ${cat.badgeClass} text-[10px] font-bold uppercase tracking-wider">${cat.icon} ${cat.label}</span>
+                        <div class="text-xl sm:text-2xl font-black text-slate-900 leading-tight">${item.text}</div>
+                        <span class="text-[11px] font-semibold text-slate-400">Možnost ${i + 1} • ${currentDifficulty} ${currentDifficulty === 4 ? 'body' : 'body'}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function revealWords() {
+            showModalStep('step-revealed');
+        }
+
+        function hideWords() {
+            showModalStep('step-hidden');
+        }
+
+        function goToEvaluation() {
+            resetTimer();
+            const evalNormal = document.getElementById('eval-normal');
+            const evalRed = document.getElementById('eval-red');
+
+            if (hasRedCard) {
+                document.getElementById('eval-title').textContent = 'Červené slovo – kdo uhodl?';
+                document.getElementById('eval-subtitle').textContent = `Vyber tým, který si připíše +${currentDifficulty} políček.`;
+                evalNormal.classList.add('hidden');
+                evalRed.classList.remove('hidden');
+                evalRed.classList.add('flex');
+
+                const redTeamsContainer = document.getElementById('eval-red-teams');
+                const unfinishedTeams = teams.filter(t => t.finishRank === null);
+                redTeamsContainer.innerHTML = unfinishedTeams.map(t => `
+                    <button onclick="resolveRedTurn(${t.id})" class="p-3.5 rounded-2xl border-2 border-slate-200 hover:border-indigo-400 bg-white hover:bg-indigo-50 transition-all cursor-pointer flex items-center gap-3 active:scale-95">
+                        <span class="w-9 h-9 rounded-full ${t.bg} text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm">${t.short}</span>
+                        <div class="text-left min-w-0">
+                            <div class="font-extrabold text-sm text-slate-900 truncate">${t.name}</div>
+                            <div class="text-[11px] font-bold text-indigo-600">+${currentDifficulty} políček</div>
+                        </div>
+                    </button>
+                `).join('');
+            } else {
+                document.getElementById('eval-title').textContent = 'Jak to dopadlo?';
+                document.getElementById('eval-subtitle').textContent = `Uhodnutí = +${currentDifficulty} políček, neuhodnutí = +1 políčko.`;
+                document.getElementById('eval-success-label').textContent = `Uhodli! (+${currentDifficulty} políček)`;
+                evalRed.classList.add('hidden');
+                evalRed.classList.remove('flex');
+                evalNormal.classList.remove('hidden');
+            }
+
+            showModalStep('step-evaluate');
+        }
+
+        function moveTeam(teamId, steps) {
+            const team = teams.find(t => t.id === teamId);
+            if (!team || team.finishRank !== null) return;
+            team.position = Math.min(BOARD_LENGTH, team.position + steps);
+            if (team.position >= BOARD_LENGTH && team.finishRank === null) {
+                finishOrder.push(team.id);
+                team.finishRank = finishOrder.length;
+            }
+        }
+
+        function resolveNormalTurn(guessed) {
+            const steps = guessed ? currentDifficulty : 1;
+            moveTeam(teams[currentTeamIdx].id, steps);
+            finishTurnAndAdvance();
+        }
+
+        function resolveRedTurn(winningTeamId) {
+            if (winningTeamId === -1) {
+                // Nikdo neuhodl -> aktivní tým se posune o 1 políčko
+                moveTeam(teams[currentTeamIdx].id, 1);
+            } else {
+                moveTeam(winningTeamId, currentDifficulty);
+            }
+            finishTurnAndAdvance();
+        }
+
+        function finishTurnAndAdvance() {
+            closeTurnModal();
+            renderAll();
+
+            // Kontrola, zda už VŠECHNY týmy dorazily do cíle
+            const unfinished = teams.filter(t => t.finishRank === null);
+            if (unfinished.length === 0) {
+                showFinalPodium();
+                return;
+            }
+
+            // Přeskočit týmy, které už jsou v cíli
+            let attempts = 0;
+            do {
+                currentTeamIdx = (currentTeamIdx + 1) % teams.length;
+                attempts++;
+            } while (teams[currentTeamIdx].finishRank !== null && attempts <= teams.length);
+
+            renderAll();
+        }
+
+        function showFinalPodium() {
+            const podiumEl = document.getElementById('final-podium-list');
+            const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+            const sortedTeams = [...teams].sort((a, b) => (a.finishRank || 99) - (b.finishRank || 99));
+
+            podiumEl.innerHTML = sortedTeams.map((t, i) => `
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${i === 0 ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200'}">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="text-2xl leading-none">${medals[i] || `${i + 1}.`}</span>
+                        <span class="w-8 h-8 rounded-full ${t.bg} text-white font-black text-xs flex items-center justify-center shrink-0">${t.short}</span>
+                        <span class="font-extrabold text-slate-900 truncate">${t.name}</span>
+                    </div>
+                    <span class="text-xs font-black uppercase tracking-wider text-slate-500 shrink-0">${t.finishRank}. místo</span>
+                </div>
+            `).join('');
+
+            const modal = document.getElementById('winner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ============================================================
+        // 7. VOLITELNÝ 30S ODPOČET A ZVUK
+        // ============================================================
+        function playBeep() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(660, ctx.currentTime);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) { /* Ignorovat, pokud prohlížeč blokuje audio */ }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔔' : '🔕';
+        }
+
+        function updateTimerUI() {
+            document.getElementById('timer-display').textContent = timeLeft;
+            const progress = document.getElementById('timer-progress');
+            const offset = CIRCLE_CIRCUMFERENCE * (1 - timeLeft / TIMER_DURATION);
+            progress.style.strokeDashoffset = offset;
+            if (timeLeft <= 5 && timeLeft > 0) {
+                progress.style.stroke = '#ef4444';
+            } else if (timeLeft === 0) {
+                progress.style.stroke = '#94a3b8';
+            } else {
+                progress.style.stroke = '#6366f1';
+            }
+        }
+
+        function toggleTimer() {
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                document.getElementById('timer-start-label').textContent = 'Pokračovat';
+                document.getElementById('timer-status').textContent = 'Pozastaveno';
+            } else {
+                if (timeLeft <= 0) timeLeft = TIMER_DURATION;
+                isTimerRunning = true;
+                document.getElementById('timer-start-label').textContent = 'Pauza';
+                document.getElementById('timer-status').textContent = 'Běží...';
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    updateTimerUI();
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        isTimerRunning = false;
+                        document.getElementById('timer-start-label').textContent = 'Start';
+                        document.getElementById('timer-status').textContent = 'Čas vypršel!';
+                        playBeep();
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            timeLeft = TIMER_DURATION;
+            updateTimerUI();
+            const label = document.getElementById('timer-start-label');
+            const status = document.getElementById('timer-status');
+            if (label) label.textContent = 'Start';
+            if (status) status.textContent = 'Připraveno';
+        }
+
+        // Inicializace po načtení stránky
+        setSetupTeamCount(3);
+        updateTimerUI();
+    </script>
+</body>
+</html>
