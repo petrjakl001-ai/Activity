@@ -13,10 +13,6 @@
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Plynulý přechod pro kruhový odpočet */
-        .timer-circle-progress {
-            transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
-        }
         /* Animace pro modály a karty */
         @keyframes popIn {
             0% { opacity: 0; transform: scale(0.94) translateY(8px); }
@@ -197,8 +193,8 @@
                         <button onclick="resetTimer()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-200 transition-colors cursor-pointer">
                             ↺ Reset
                         </button>
-                    </div>
-                </div>
+            <!-- PRAVÝ POSTRANNÍ PANEL: PŘEHLED TÝMŮ A PRAVIDLA -->
+            <aside class="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20">
 
                 <!-- Přehled pozic všech týmů -->
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-md p-5">
@@ -364,6 +360,10 @@
             <div id="final-podium-list" class="flex flex-col gap-2.5 mb-6 text-left">
                 <!-- Stupně vítězů vygeneruje JS -->
             </div>
+            <button onclick="triggerVictoryAnimation()" class="w-full mb-3 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-pink-500 to-indigo-500 hover:opacity-95 text-white font-black text-sm shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+                <span>🎉</span>
+                <span>Spustit konečnou animaci</span>
+            </button>
             <div class="flex flex-col sm:flex-row gap-2.5">
                 <button onclick="restartSameTeams()" class="flex-1 py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow-lg shadow-indigo-500/25 cursor-pointer">
                     🔄 Nová hra
@@ -374,6 +374,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Plátno pro konečnou oslavnou animaci (konfety) -->
+    <canvas id="confetti-canvas" class="fixed inset-0 z-[60] pointer-events-none hidden"></canvas>
 
     <script>
         // ============================================================
@@ -395,62 +398,101 @@
 
         // ============================================================
         // 2. BOHATÁ ČESKÁ DATABÁZE SLOV DLE DISCIPLÍNY A OBTÍŽNOSTI (2/3/4)
+        //    2 = úroveň původních 4, ale trochu lehčí
+        //    3 = úroveň původních 4 i o něco těžší
+        //    4 = opravdová výzva (víceslovná, abstraktní, záludná spojení)
         // ============================================================
         const WORD_BANK = {
             mluveni: {
                 2: [
-                    "Palačinka", "Zubař", "Prázdniny", "Soused", "Vysavač", "Knihovna", "Cirkus",
-                    "Pohádka", "Dinosaurus", "Policie", "Výtah", "Ranní káva", "Zmrzlina", "Babička",
-                    "Škola", "Deštník", "Narozeniny", "Fotbal", "Letadlo", "Snídaně"
+                    "Láska na první pohled", "Stroj času", "Kouzelnický trik", "Zimní olympiáda",
+                    "Představivost", "Vánoční shon", "Ztráta paměti", "Výpadek elektřiny",
+                    "Tajná mise", "První den v práci", "Zpoždění vlaku", "Noční hlídka",
+                    "Špatný vtip", "Domácí vězení", "Výherce loterie", "Pirátský poklad",
+                    "Falešná stopa", "Horská nemoc", "Měsíční krajina", "Slepá ulička",
+                    "Náměsíčná procházka", "Dopravní špička", "Zimní spánek", "Slon v porcelánu"
                 ],
                 3: [
-                    "Zácpa na dálnici", "Ponorka", "Náměsíčník", "Astronaut", "Meteorolog",
-                    "Výplata", "Noční můra", "Návod k použití", "Ztracené klíče", "Tajemství",
-                    "Reklama", "Věštkyně", "Zemětřesení", "První pomoc", "Horská dráha",
-                    "Svatební dar", "Přeřeknutí", "Detektiv", "Kocovina", "Zákaz vstupu"
+                    "Demokracie", "Teorie relativity", "Vlastenectví", "Inflace",
+                    "Nostalgie", "Ironie", "Kompromis", "Solidarita", "Telepatie", "Evoluce",
+                    "Byrokracie", "Improvizace", "Placebo efekt", "Kolektivní vina",
+                    "Konflikt zájmů", "Časový paradox", "Kulturní šok", "Bílá lež",
+                    "Slepá důvěra", "Morální dilema", "Dominový efekt", "Vzdušné zámky",
+                    "Tichá pošta", "Druhá šance", "Zlatá střední cesta", "Hra na schovávanou s pravdou"
                 ],
                 4: [
-                    "Demokracie", "Teorie relativity", "Láska na první pohled", "Stroj času",
-                    "Vlastenectví", "Kouzelnický trik", "Zimní olympiáda", "Inflace",
-                    "Představivost", "Nostalgie", "Ironie", "Kompromis", "Solidarita",
-                    "Telepatie", "Evoluce", "Byrokracie", "Improvizace", "Paradigma"
+                    "Paradigma", "Kognitivní disonance", "Schrödingerova kočka", "Motýlí efekt",
+                    "Prokrastinace jako životní styl", "Kocovina z vlastního rozhodnutí",
+                    "Nesnesitelná lehkost bytí", "Murphyho zákon schválnosti", "Ticho před bouří v kanceláři",
+                    "Altruismus bez potlesku", "Sebeklam v přímém přenosu", "Byrokratické kolečko bez konce",
+                    "Nostalgie po něčem, co se nestalo", "Diplomacie na tenkém ledě", "Existenciální krize v pondělí ráno",
+                    "Paradox volby", "Světlo na konci tunelu je protijedoucí vlak", "Egoismus zabalený do dobrých rad",
+                    "Nevyřčené tajemství v rodině", "Kolektivní halucinace", "Absurdní drama bez scénáře",
+                    "Dvojsečná zbraň", "Falešná skromnost", "Černá labuť v ekonomice"
                 ]
             },
             pantomima: {
                 2: [
-                    "Čištění zubů", "Žehlení prádla", "Chytání ryb", "Lyžování", "Kýchání",
-                    "Krájení cibule", "Opalování na pláži", "Spaní na židli", "Fotografování",
-                    "Stříhání vlasů", "Plavání znak", "Balet", "Hra na bicí", "Krmení holubů",
-                    "Škrábání na zádech", "Zkoušení bot", "Vytírání podlahy", "Hra na housle"
+                    "Uklouznutí na banánu", "Skok s padákem", "Dirigování orchestru", "Rozbalování dárku",
+                    "Šermování", "Návštěva zubaře", "Čekání na autobus", "Hra v bowling",
+                    "Malování zdi", "První rande", "Výměna kola u auta", "Zápas v boxu",
+                    "Krájení cibule se slzami", "Jízda na divokém býkovi", "Lov motýlů",
+                    "Přebíhání rozpáleného písku", "Hledání signálu na mobilu", "Stavění domku z karet",
+                    "Chytání mouchy při večeři", "Otvírání zaseklé sklenice", "Plížení kolem hlídacího psa",
+                    "Chůze v hlubokém sněhu", "Dávání první pomoci", "Jízda v přeplněném metru"
                 ],
                 3: [
-                    "Dojení krávy", "Výměna žárovky", "Nafukování balónku", "Sázení stromu",
-                    "Chůze po provaze", "Sledování hororu", "Řízení traktoru", "Vzpírání činek",
-                    "Koupání psa", "Hledání brýlí", "Lezení po skále", "Otevírání šampaňského",
-                    "Jízda na skateboardu", "Vázání kravaty", "Stavění stanu", "Chůze proti větru"
+                    "Krádež v muzeu přes lasery", "Těžká porada s nudným šéfem", "Kouzelník, kterému se nepovedl trik",
+                    "Přečtení vtipné zprávy na pohřbu", "Vyhýbání se paprskům v trezoru", "Tajné opisování při písemce",
+                    "Vysvětlování cesty cizinci bez jazyka", "Zaseknutí ve výtahu s klaustrofobií",
+                    "Natáčení reklamy na nechutný jogurt", "Sestavování nábytku bez návodu",
+                    "Chůze po ledě v nových botách", "Snažit se nekýchnout v tiché knihovně",
+                    "Pokus utišit brečící miminko v letadle", "Tiché vkrádání domů pozdě v noci",
+                    "Vracení nepadnoucího dárku v obchodě", "Hádka s automatem, který spolkl peníze",
+                    "Předstírání, že rozumíš složité přednášce", "Kousnutí od komára na nedostupném místě",
+                    "Chytání padajících talířů z poličky", "Jízda na koni bez sedla"
                 ],
                 4: [
-                    "Uklouznutí na banánu", "Krádež v muzeu", "Dirigování orchestru", "Skok s padákem",
-                    "Rozbalování dárku", "Šermování", "Návštěva zubaře", "Přečtení vtipné zprávy",
-                    "Čekání na autobus", "Hra v bowling", "Malování zdi", "První rande",
-                    "Zkoušení si brýlí", "Vyhýbání se laserům", "Těžká porada", "Kouzelník v práci"
+                    "Žonglování s neviditelnými zapalovači na laně", "Chirurg operující pod vlivem kofeinu",
+                    "Baletka, které během vystoupení praskla guma", "Astronaut zjišťující, že zapomněl klíče od lodi",
+                    "Tajný agent předstírající, že je květináč", "Závodník ve zpomaleném filmu na cílové čáře",
+                    "Snažit se udržet vážnou tvář při lechtání pod pažemi", "Náměsíčný šéfkuchař vařící večeři pro pět lidí",
+                    "Hasič zachraňující kočku, která se nechce nechat chytit", "Člověk bojující s deštníkem v orkánu při telefonování",
+                    "Turista ztracený v džungli, kterého sleduje neviditelný tygr", "Muž navlékající nit do jehly za jízdy v traktoru",
+                    "Socha v parku, která si musí strašně odskočit", "Detektiv snažící se nenápadně ochutnat důkaz",
+                    "Zpěvák na playback, kterému vypadlo audio", "Zákazník v restauraci zjišťující, že si zapomněl peněženku",
+                    "Robot, kterému právě dochází baterie uprostřed tance", "Rybář tahající z vody místo kapra potápěče",
+                    "Muž měnící plenu na lodi za silného vlnobití", "Člověk snažící se sundat samolepku z čela bez použití rukou"
                 ]
             },
             kresleni: {
                 2: [
-                    "Sněhulák", "Kaktus", "Žirafa", "Hrad", "Ananas", "Semafor", "Deštník",
-                    "Motýl", "Klavír", "Tučňák", "Lampa", "Koruna", "Včela", "Most",
-                    "Sýr", "Sova", "Knoflík", "Komín"
+                    "Houpací síť", "Plachetnice", "Sluchátka", "Mikrovlnka", "Kempování",
+                    "Pyramida", "Eiffelova věž", "Pirátský poklad", "Vodopád", "Skleník",
+                    "Kolotoč", "Horská dráha", "Krb s ohněm", "Potápěč pod vodou",
+                    "Horkovzdušný balón", "Větrná elektrárna", "Sáňkování", "Lanovka",
+                    "Pouštní oáza", "Maják na útesu", "Střecha s komínem", "Polární záře",
+                    "Záchranný člun", "Hmyzí hotel"
                 ],
                 3: [
-                    "Maják", "Klokan", "Vrtulník", "Kometa", "Ponorka", "Chobotnice",
-                    "Trampolína", "Větrný mlýn", "Krokodýl", "Teleskop", "Sopka",
-                    "Horské kolo", "Pavučina", "Bumerang", "Ježek", "Sendvič", "Luk a šíp", "Padák"
+                    "Stroj času", "Lískový ořech v loukoťovém kole", "Podmořská základna", "Zemětřesení ve městě",
+                    "Dopravní zácpa na mostě", "Astronaut na skateboardu", "Noemova archa",
+                    "Zřícenina hradu v bouřce", "Obří kolo v zábavním parku", "Tajná laboratoř",
+                    "Horské údolí s viaduktem", "Lovec duchů", "Přeplněná tramvaj",
+                    "Zimní zahrada v mrakodrapu", "Kouzelník vytahující králíka", "Výbuch sopky na ostrově",
+                    "Sklízení obilí kombajnem", "Přistání UFO na louce", "Archeologické vykopávky",
+                    "Zápas sumó v bazénu", "Noční trh s lampiony", "Dřevěný most přes propast"
                 ],
                 4: [
-                    "Houpací síť", "Plachetnice", "Sluchátka", "Mikrovlnka", "Kempování",
-                    "Lískový ořech", "Pyramida", "Stroj času", "Krb", "Horská dráha",
-                    "Eiffelova věž", "Džungle", "Pirátský poklad", "Vodopád", "Skleník", "Kolotoč"
+                    "Schrödingerova kočka v krabici", "Černá díra polykající budík", "Konec světa v šálku kávy",
+                    "Ilustrace Murphyho zákona", "Láska na první pohled mezi roboty", "Inflace jako nafukující se balón",
+                    "Časové pásmo nad oceánem", "Městská džungle ze skutečných stromů", "Konečná stanice vlaku do minulosti",
+                    "Byrokratický labyrint s razítky", "Zrcadlo, které ukazuje budoucnost", "Ticho před bouří na poušti",
+                    "Stín, který má jinou náladu než jeho majitel", "Evoluce od ryby po programátora",
+                    "Slepá ulička v hlavě", "Slon schovávající se za kaktusem", "Kouzelná lampa s přepracovaným džinem",
+                    "Zlatá klec uprostřed svobody", "Vlak jedoucí po duze do vesmíru", "Ztracené klíče v labyrintu paměti",
+                    "Motýlí efekt na řadě domin", "Křehký mír na vahách", "Digitální stopa v písku",
+                    "Nostalgie v podobě starého fotoalba"
                 ]
             }
         };
@@ -467,19 +509,16 @@
         let currentPair = []; // [{ text, isRed }, { text, isRed }]
         let hasRedCard = false;
 
+        // Férové řízení červených slov (všichni v kole musí mít jedno, pak pauza min. 1 kolo)
+        let redRoundActive = false;          // Probíhá právě červené kolo pro všechny týmy?
+        let redRoundPendingTeamIds = new Set(); // Které týmy ještě čekají na své červené slovo v tomto kole
+        let redCooldownTurns = 0;            // Kolik tahů nesmí padnout červené slovo (po skončení červeného kola)
+
         const usedWords = {
             mluveni: { 2: new Set(), 3: new Set(), 4: new Set() },
             pantomima: { 2: new Set(), 3: new Set(), 4: new Set() },
             kresleni: { 2: new Set(), 3: new Set(), 4: new Set() }
         };
-
-        // Časovač
-        const TIMER_DURATION = 30;
-        let timeLeft = TIMER_DURATION;
-        let timerInterval = null;
-        let isTimerRunning = false;
-        let soundEnabled = true;
-        const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 52;
 
         // ============================================================
         // 4. ÚVODNÍ NASTAVENÍ (2, 3, 4 TÝMY)
@@ -527,7 +566,7 @@
             document.getElementById('header-actions').classList.add('hidden');
             document.getElementById('header-actions').classList.remove('flex');
             document.getElementById('setup-screen').classList.remove('hidden');
-            resetTimer();
+            stopVictoryAnimation();
         }
 
         function startGame() {
@@ -560,18 +599,14 @@
         }
 
         // ============================================================
-        // 5. GENEROVÁNÍ HADOVITÉ DESKY (ROVNOMĚRNÉ A NÁHODNÉ)
+        // 5. GENEROVÁNÍ HADOVITÉ DESKY (MÉNĚ MLUVENÍ)
         // ============================================================
         function generateBalancedBoard() {
-            // Políčka 1..29 = 29 políček. Rozdělíme rovnoměrně mezi 3 disciplíny (10, 10, 9)
+            // Políčka 1..29 = 29 políček: méně Mluvení (5x), více Pantomimy (12x) a Kreslení (12x)
             const pool = [];
-            const cats = ['mluveni', 'pantomima', 'kresleni'];
-            for (let i = 0; i < 9; i++) {
-                pool.push('mluveni', 'pantomima', 'kresleni');
-            }
-            // Zbývající 2 políčka pro 1..29 náhodně doplníme bez duplicit
-            const shuffledExtras = [...cats].sort(() => Math.random() - 0.5);
-            pool.push(shuffledExtras[0], shuffledExtras[1]);
+            for (let i = 0; i < 5; i++) pool.push('mluveni');
+            for (let i = 0; i < 12; i++) pool.push('pantomima');
+            for (let i = 0; i < 12; i++) pool.push('kresleni');
 
             // Fisher-Yates zamíchání
             for (let i = pool.length - 1; i > 0; i--) {
@@ -579,15 +614,18 @@
                 [pool[i], pool[j]] = [pool[j], pool[i]];
             }
 
-            // Index 0 = start (při startu dáme defaultní kategorii mluveni), 1..29 = náhodná rovnoměrná, 30 = CÍL
+            // Index 0 = start (při startu dáme defaultní kategorii mluveni), 1..29 = náhodná, 30 = CÍL
             boardCategories = ['mluveni', ...pool, 'cil'];
         }
 
         function initNewBoardAndState() {
             currentTeamIdx = 0;
             finishOrder = [];
+            redRoundActive = false;
+            redRoundPendingTeamIds.clear();
+            redCooldownTurns = 0;
             generateBalancedBoard();
-            resetTimer();
+            stopVictoryAnimation();
             renderAll();
         }
 
@@ -645,8 +683,6 @@
 
         function renderBoard() {
             const boardEl = document.getElementById('board-grid');
-            // 31 políček (0..30) rozdělíme do řádků po 6 (poslední řádek má 1..7, uděláme 5 řádků: 6,6,6,6,7 -> přehlednější 6 sloupců, poslední má 1 navíc, nebo 5 sloupců po 6 + Cíl v 6. řádku).
-            // Použijeme úhledných 6 sloupců s hadovitým střídáním směru (liché řádky zprava doleva).
             const cols = 6;
             const rows = [];
             for (let start = 0; start <= BOARD_LENGTH; start += cols) {
@@ -772,7 +808,8 @@
         function pickWord(catKey, diff) {
             const pool = WORD_BANK[catKey][diff];
             const used = usedWords[catKey][diff];
-            if (used.size >= pool.length - 1) used.clear();
+            // Vyčistit použitá slova až ve chvíli, kdy jsou úplně všechna vyčerpaná
+            if (used.size >= pool.length) used.clear();
             const avail = pool.filter(w => !used.has(w));
             const word = avail[Math.floor(Math.random() * avail.length)];
             used.add(word);
@@ -785,14 +822,35 @@
 
             const w1 = pickWord(catKey, currentDifficulty);
             let w2 = pickWord(catKey, currentDifficulty);
-            while (w2 === w1) w2 = pickWord(catKey, currentDifficulty);
+            let guard = 0;
+            while (w2 === w1 && guard < 10) {
+                w2 = pickWord(catKey, currentDifficulty);
+                guard++;
+            }
 
-            // Přesně šance 1/6, že slovo bude červené
+            let isRedTurn = false;
+
+            if (showImmediately) {
+                // Pokud uživatel klikne "Jiný pár slov", zachováme stejný typ tahu (normální vs. červený)
+                isRedTurn = hasRedCard;
+            } else if (redRoundActive && redRoundPendingTeamIds.has(team.id)) {
+                // Tento tým ještě v probíhajícím červeném kole nedostal své červené slovo
+                isRedTurn = true;
+            } else if (redCooldownTurns <= 0 && Math.random() < (1 / 6)) {
+                // Začíná nové červené kolo pro všechny ještě nedokončené týmy!
+                isRedTurn = true;
+                redRoundActive = true;
+                redRoundPendingTeamIds = new Set(
+                    teams.filter(t => t.finishRank === null && t.id !== team.id).map(t => t.id)
+                );
+            }
+
+            // Když je to pro všechny, OBĚ možnosti musí být červené
             currentPair = [
-                { text: w1, isRed: Math.random() < (1 / 6) },
-                { text: w2, isRed: Math.random() < (1 / 6) }
+                { text: w1, isRed: isRedTurn },
+                { text: w2, isRed: isRedTurn }
             ];
-            hasRedCard = currentPair.some(item => item.isRed);
+            hasRedCard = isRedTurn;
 
             renderModalWords(catKey);
             if (showImmediately) {
@@ -824,7 +882,7 @@
                     <div class="rounded-2xl border-2 border-slate-200 bg-slate-50 p-5 flex flex-col items-center justify-center text-center gap-2.5">
                         <span class="px-2.5 py-0.5 rounded-full border ${cat.badgeClass} text-[10px] font-bold uppercase tracking-wider">${cat.icon} ${cat.label}</span>
                         <div class="text-xl sm:text-2xl font-black text-slate-900 leading-tight">${item.text}</div>
-                        <span class="text-[11px] font-semibold text-slate-400">Možnost ${i + 1} • ${currentDifficulty} ${currentDifficulty === 4 ? 'body' : 'body'}</span>
+                        <span class="text-[11px] font-semibold text-slate-400">Možnost ${i + 1} • ${currentDifficulty} body</span>
                     </div>
                 `;
             }).join('');
@@ -839,7 +897,6 @@
         }
 
         function goToEvaluation() {
-            resetTimer();
             const evalNormal = document.getElementById('eval-normal');
             const evalRed = document.getElementById('eval-red');
 
@@ -900,6 +957,26 @@
         }
 
         function finishTurnAndAdvance() {
+            const activeTeamId = teams[currentTeamIdx].id;
+
+            // Aktualizace stavu červeného kola / ochranné pauzy
+            if (hasRedCard) {
+                redRoundPendingTeamIds.delete(activeTeamId);
+                // Odstranit případné týmy, které mezitím už dorazily do cíle
+                for (const id of [...redRoundPendingTeamIds]) {
+                    const t = teams.find(x => x.id === id);
+                    if (!t || t.finishRank !== null) redRoundPendingTeamIds.delete(id);
+                }
+                if (redRoundActive && redRoundPendingTeamIds.size === 0) {
+                    redRoundActive = false;
+                    // Pauza: minimálně 1 celé kolo všech aktuálně hrajících týmů bez červeného slova
+                    const remainingTeamsCount = teams.filter(t => t.finishRank === null).length;
+                    redCooldownTurns = Math.max(1, remainingTeamsCount);
+                }
+            } else if (redCooldownTurns > 0) {
+                redCooldownTurns--;
+            }
+
             closeTurnModal();
             renderAll();
 
@@ -929,96 +1006,92 @@
                 <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${i === 0 ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200'}">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="text-2xl leading-none">${medals[i] || `${i + 1}.`}</span>
-                        <span class="w-8 h-8 rounded-full ${t.bg} text-white font-black text-xs flex items-center justify-center shrink-0">${t.short}</span>
-                        <span class="font-extrabold text-slate-900 truncate">${t.name}</span>
+                        <span class="w-8 h-8 rounded-full ${t.bg} text-white text-xs font-black flex items-center justify-center shrink-0 shadow-sm">${t.short}</span>
+                        <span class="font-extrabold text-sm text-slate-900 truncate">${t.name}</span>
                     </div>
-                    <span class="text-xs font-black uppercase tracking-wider text-slate-500 shrink-0">${t.finishRank}. místo</span>
+                    <span class="text-xs font-black uppercase tracking-wider text-slate-500 shrink-0">${i + 1}. místo</span>
                 </div>
             `).join('');
 
-            const modal = document.getElementById('winner-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const winnerModal = document.getElementById('winner-modal');
+            winnerModal.classList.remove('hidden');
+            winnerModal.classList.add('flex');
         }
 
         // ============================================================
-        // 7. VOLITELNÝ 30S ODPOČET A ZVUK
+        // 7. KONEČNÁ ZÁBAVNÁ ANIMACE (KONFETY NA PLÁTNĚ)
         // ============================================================
-        function playBeep() {
-            if (!soundEnabled) return;
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(660, ctx.currentTime);
-                gain.gain.setValueAtTime(0.12, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.4);
-            } catch (e) { /* Ignorovat, pokud prohlížeč blokuje audio */ }
-        }
+        let confettiAnimId = null;
+        let confettiParticles = [];
 
-        function toggleSound() {
-            soundEnabled = !soundEnabled;
-            document.getElementById('sound-icon').textContent = soundEnabled ? '🔔' : '🔕';
-        }
+        function triggerVictoryAnimation() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            canvas.classList.remove('hidden');
 
-        function updateTimerUI() {
-            document.getElementById('timer-display').textContent = timeLeft;
-            const progress = document.getElementById('timer-progress');
-            const offset = CIRCLE_CIRCUMFERENCE * (1 - timeLeft / TIMER_DURATION);
-            progress.style.strokeDashoffset = offset;
-            if (timeLeft <= 5 && timeLeft > 0) {
-                progress.style.stroke = '#ef4444';
-            } else if (timeLeft === 0) {
-                progress.style.stroke = '#94a3b8';
-            } else {
-                progress.style.stroke = '#6366f1';
-            }
-        }
+            const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
+            confettiParticles = Array.from({ length: 140 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * -canvas.height,
+                w: 8 + Math.random() * 8,
+                h: 6 + Math.random() * 10,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 4,
+                vy: 3 + Math.random() * 4.5,
+                rot: Math.random() * 360,
+                vRot: (Math.random() - 0.5) * 10
+            }));
 
-        function toggleTimer() {
-            if (isTimerRunning) {
-                clearInterval(timerInterval);
-                isTimerRunning = false;
-                document.getElementById('timer-start-label').textContent = 'Pokračovat';
-                document.getElementById('timer-status').textContent = 'Pozastaveno';
-            } else {
-                if (timeLeft <= 0) timeLeft = TIMER_DURATION;
-                isTimerRunning = true;
-                document.getElementById('timer-start-label').textContent = 'Pauza';
-                document.getElementById('timer-status').textContent = 'Běží...';
-                timerInterval = setInterval(() => {
-                    timeLeft--;
-                    updateTimerUI();
-                    if (timeLeft <= 0) {
-                        clearInterval(timerInterval);
-                        isTimerRunning = false;
-                        document.getElementById('timer-start-label').textContent = 'Start';
-                        document.getElementById('timer-status').textContent = 'Čas vypršel!';
-                        playBeep();
+            let frames = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                confettiParticles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vRot;
+
+                    if (p.y > canvas.height + 20 && frames < 240) {
+                        p.y = -20;
+                        p.x = Math.random() * canvas.width;
                     }
-                }, 1000);
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+
+                frames++;
+                if (frames < 360) {
+                    confettiAnimId = requestAnimationFrame(draw);
+                } else {
+                    stopVictoryAnimation();
+                }
             }
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            draw();
         }
 
-        function resetTimer() {
-            clearInterval(timerInterval);
-            isTimerRunning = false;
-            timeLeft = TIMER_DURATION;
-            updateTimerUI();
-            const label = document.getElementById('timer-start-label');
-            const status = document.getElementById('timer-status');
-            if (label) label.textContent = 'Start';
-            if (status) status.textContent = 'Připraveno';
+        function stopVictoryAnimation() {
+            if (confettiAnimId) {
+                cancelAnimationFrame(confettiAnimId);
+                confettiAnimId = null;
+            }
+            const canvas = document.getElementById('confetti-canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                canvas.classList.add('hidden');
+            }
         }
 
         // Inicializace po načtení stránky
         setSetupTeamCount(3);
-        updateTimerUI();
     </script>
 </body>
 </html>
